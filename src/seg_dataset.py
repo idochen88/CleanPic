@@ -15,31 +15,29 @@ class SegDataset(Dataset):
 
     def __len__(self):
         return len(self.images)
-        
 
-def create_bbox_mask(self, mask):
-    ys, xs = np.where(mask > 0)
+    def create_bbox_mask(self, mask):
+        ys, xs = np.where(mask > 0)
 
-    if len(xs) == 0 or len(ys) == 0:
-        return np.zeros_like(mask, dtype=np.float32)
+        if len(xs) == 0 or len(ys) == 0:
+            return np.zeros_like(mask, dtype=np.float32)
 
-    x_min, x_max = xs.min(), xs.max()
-    y_min, y_max = ys.min(), ys.max()
+        x_min, x_max = xs.min(), xs.max()
+        y_min, y_max = ys.min(), ys.max()
 
-    # 🎯 הוספת רעש קטן
-    h, w = mask.shape
+        # הוספת רעש קטן ל-bbox כדי לדמות משתמש שלא מדייק
+        h, w = mask.shape
+        margin = 10
 
-    margin = 10  # גודל הרעש
+        x_min = max(0, x_min - random.randint(0, margin))
+        y_min = max(0, y_min - random.randint(0, margin))
+        x_max = min(w, x_max + random.randint(0, margin))
+        y_max = min(h, y_max + random.randint(0, margin))
 
-    x_min = max(0, x_min - random.randint(0, margin))
-    y_min = max(0, y_min - random.randint(0, margin))
-    x_max = min(w, x_max + random.randint(0, margin))
-    y_max = min(h, y_max + random.randint(0, margin))
+        bbox_mask = np.zeros_like(mask, dtype=np.float32)
+        bbox_mask[y_min:y_max, x_min:x_max] = 1.0
 
-    bbox_mask = np.zeros_like(mask, dtype=np.float32)
-    bbox_mask[y_min:y_max, x_min:x_max] = 1.0
-
-    return bbox_mask
+        return bbox_mask
 
     def __getitem__(self, idx):
         img_name = self.images[idx]
@@ -72,11 +70,15 @@ def create_bbox_mask(self, mask):
             M = np.float32([[1, 0, tx], [0, 1, ty]])
 
             image = cv2.warpAffine(
-                image, M, (image.shape[1], image.shape[0]),
+                image,
+                M,
+                (image.shape[1], image.shape[0]),
                 borderMode=cv2.BORDER_REFLECT
             )
             mask = cv2.warpAffine(
-                mask, M, (mask.shape[1], mask.shape[0]),
+                mask,
+                M,
+                (mask.shape[1], mask.shape[0]),
                 borderMode=cv2.BORDER_REFLECT
             )
 

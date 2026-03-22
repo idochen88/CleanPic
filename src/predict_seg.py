@@ -15,27 +15,28 @@ def create_bbox_mask_from_coords(height, width, x1, y1, x2, y2):
 def main():
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
 
-    model = SimpleUNet().to(device)
-    model.load_state_dict(torch.load("seg_model.pth", map_location=device))
-    model.eval()
+    model = SimpleUNet().to(device) # יוצר את המודל
+    model.load_state_dict(torch.load("seg_model.pth", map_location=device)) # טוען את המשקלים
+    model.eval() # לא באימון 
 
+    #טעינת התמונה
     img_path = "data/seg/images/img001.jpg"
     original_bgr = cv2.imread(img_path)
     original_bgr = cv2.resize(original_bgr, (256, 256))
 
     h, w = original_bgr.shape[:2]
 
-    # כאן אתה מגדיר ידנית את המלבן
+    # הגדרה ידנית של ה bounding box
     x1, y1 = 33, 104
     x2, y2 = 66, 230
 
-    bbox_mask = create_bbox_mask_from_coords(h, w, x1, y1, x2, y2)
+    bbox_mask = create_bbox_mask_from_coords(h, w, x1, y1, x2, y2)# יצירת ה bounding box למסכה
 
-    image = original_bgr / 255.0
+    image = original_bgr / 255.0 #נרמול
     image = torch.tensor(image).permute(2, 0, 1).float()
     bbox_mask_tensor = torch.tensor(bbox_mask).unsqueeze(0).float()
 
-    input_tensor = torch.cat([image, bbox_mask_tensor], dim=0).unsqueeze(0).to(device)
+    input_tensor = torch.cat([image, bbox_mask_tensor], dim=0).unsqueeze(0).to(device) #הקלט למודל
 
     with torch.no_grad():
         pred = model(input_tensor)

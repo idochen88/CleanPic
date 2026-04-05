@@ -47,8 +47,19 @@ def main():
 
     binary = (pred_mask > 0.2).astype(np.uint8) * 255
 
+    # החלקת גבולות
     kernel = np.ones((3, 3), np.uint8)
     binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
+
+    # הרחבת אזור המסכה
+    dilation_kernel = np.ones((5, 5), np.uint8)
+    binary = cv2.dilate(binary, dilation_kernel, iterations=1)
+
+    # החלקה גאוסיאנית לגבולות רכים
+    binary = cv2.GaussianBlur(binary, (7, 7), 0)
+
+    # alpha map לשילוב עדין
+    alpha = binary.astype(np.float32) / 255.0
 
     plt.figure(figsize=(16, 4))
 

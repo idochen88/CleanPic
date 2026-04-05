@@ -1,0 +1,87 @@
+import cv2
+import torch
+import numpy as np
+from pathlib import Path
+from torchvision import transforms
+from PIL import Image
+
+from seg_model import SimpleUNet
+from inpaint_model import InpaintNet
+
+
+def run_pipeline(img_path, x1, y1, x2, y2, output_path="data/output/result_pipeline.jpg"):
+    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+
+    # --- טעינת המודלים ---
+    seg_model = SimpleUNet().to(device)
+    seg_model.load_state_dict(torch.load("seg_model.pth", map_location=device))
+    seg_model.eval()# מצב הסקה - לא אימון
+
+    inpaint_model = InpaintNet().to(device)
+    inpaint_model.load_state_dict(torch.load("inpaint_model.pth", map_location=device))
+    inpaint_model.eval()# מצב הסקה - לא אימון
+
+    # --- שלב 1: טעינת תמונה ועיבוד מקדים ---
+    original_bgr = cv2.imread(img_path)
+    original_bgr = cv2.resize(original_bgr, (256, 256))# שינוי גודל אחיד
+    h, w = original_bgr.shape[:2]
+
+    # --- שלב 2: יצירת bounding box לפי קואורדינטות המשתמש ---
+    bbox_mask = np.zeros((h, w), dtype=np.float32)
+    bbox_mask[y1:y2, x1:x2] = 1.0# סימון אזור האובייקט
+
+    # --- שלב 3: הרצת מודל הסגמנטציה ---
+    image_tensor = torch.tensor(original_bgr / 255.0).permute(2, 0, 1).float()
+    bbox_tensor = torch.tensor(bbox_mask).unsqueeze(0).float()
+    seg_input = torch.cat([image_tensor, bbox_tensor], dim=0).unsqueeze(0).to(device)
+
+    with torch.no_grad():
+        pred = seg_model(seg_input)
+        pred = torch.sigmoid(pred)# הופך את הפלט לערכים בין 0-1
+
+    pred_mask = pred.squeeze().cpu().numpy()
+
+    # --- שלב 4: עיבוד המסכה ---
+    binary = (pred_mask > 0.2).astype(np.uint8) * 255# סף לבינריזציה
+
+    kernel = np.ones((3, 3), np.uint8)
+    binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)# הסרת רעש קטן
+
+    dilation_kernel = np.ones((5, 5), np.uint8)
+    binary = cv2.dilate(binary, dilation_kernel, iterations=1)# הרחבת המסכה
+
+    binary = cv2.GaussianBlur(binary, (7, 7), 0)# רכוך הגבולות
+
+    alpha = binary.astype(np.float32) / 255.0# alpha map לשילוב עדין
+
+    # --- שלב 5: יצירת תמונה ממוסכת לקלט של האינפיינטינג ---
+    original_rgb = cv2.cvtColor(original_bgr, cv2.COLOR_BGR2RGB)
+    masked_rgb = original_rgb.copy()
+    masked_rgb[alpha > 0.5] = 0# מחיקת אזור האובייקט
+
+    # --- שלב 6: הרצת מודל האינפיינטינג ---
+    transform = transforms.ToTensor()
+    masked_pil = Image.fromarray(masked_rgb)
+    mask_pil = Image.fromarray((alpha * 255).astype(np.uint8))
+
+    img_tensor = transform(masked_pil)# [3, H, W]
+    mask_tensor = transform(mask_pil)# [1, H, W]
+    inpaint_input = torch.cat([img_tensor, mask_tensor], dim=0).unsqueeze(0).to(device)
+
+    with torch.no_grad():
+        output = inpaint_model(inpaint_input)# מילוי האזור החסר
+
+    output_img = transforms.ToPILImage()(output.squeeze(0).cpu())
+
+    # --- שלב 7: שמירת התוצאה ---
+    Path("data/output").mkdir(parents=True, exist_ok=True)
+    output_img.save(output_path)
+    print(f"✅ Pipeline done! Result saved to {output_path}")
+
+
+if __name__ == "__main__":
+    # דוגמה לשימוש - תמונה עם bounding box ידני
+    run_pipeline(
+        img_path="data/seg/images/img001.jpg",
+        x1=27, y1=100, x2=67, y2=234  # bbox מדויק לגלשן הכחול השמאלי
+    )

@@ -72,10 +72,13 @@ def main():
 
     size = 256          # נתחיל ב-256 כדי שיהיה קל ומהיר
     samples_per_image = 5  # כמה דוגמאות לייצר מכל תמונה
+    max_images = 1000  # מגביל את מספר התמונות כדי לקבל ~5000 דוגמאות
 
     image_paths = []
     for ext in ("*.jpg", "*.jpeg", "*.png", "*.JPG", "*.PNG"):
         image_paths += list(in_dir.glob(ext))
+
+    image_paths = image_paths[:max_images]  # לוקח רק את ה-400 הראשונות
 
     if not image_paths:
         raise FileNotFoundError("לא נמצאו תמונות בתוך data/train/images")

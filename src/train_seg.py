@@ -4,7 +4,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from seg_dataset import SegDataset
-from seg_model import SimpleUNet
+from seg_model import UNet
 
 
 
@@ -42,7 +42,7 @@ def train():
 
     dataloader = DataLoader(dataset, batch_size=4, shuffle=True)
 
-    model = SimpleUNet().to(device)
+    model = UNet().to(device)
 
     ckpt_path = "seg_model.pth"
 

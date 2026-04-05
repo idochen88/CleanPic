@@ -5,7 +5,7 @@ from pathlib import Path
 from torchvision import transforms
 from PIL import Image
 
-from seg_model import SimpleUNet
+from seg_model import UNet
 from inpaint_model import InpaintNet
 
 
@@ -13,7 +13,7 @@ def run_pipeline(img_path, x1, y1, x2, y2, output_path="data/output/result_pipel
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
 
     # --- טעינת המודלים ---
-    seg_model = SimpleUNet().to(device)
+    seg_model = UNet().to(device)
     seg_model.load_state_dict(torch.load("seg_model.pth", map_location=device))
     seg_model.eval()# מצב הסקה - לא אימון
 

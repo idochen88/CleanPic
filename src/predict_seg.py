@@ -3,7 +3,7 @@ import torch
 import numpy as np
 import matplotlib.pyplot as plt
 
-from seg_model import SimpleUNet
+from seg_model import UNet
 
 
 def create_bbox_mask_from_coords(height, width, x1, y1, x2, y2):
@@ -15,7 +15,7 @@ def create_bbox_mask_from_coords(height, width, x1, y1, x2, y2):
 def main():
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
 
-    model = SimpleUNet().to(device) # יוצר את המודל
+    model = UNet().to(device) # יוצר את המודל
     model.load_state_dict(torch.load("seg_model.pth", map_location=device)) # טוען את המשקלים
     model.eval() # לא באימון 
 

@@ -9,7 +9,7 @@ class DoubleConv(nn.Module):
         self.block = nn.Sequential(
             nn.Conv2d(in_channels, out_channels, 3, padding=1),
             nn.BatchNorm2d(out_channels),#מאזן ערכים כדי שהרשת תלמד טוב יותר 
-            nn.ReLU(),
+            nn.ReLU(), #הופך כל ערך שלילי ל - 0 ומשאיר חיובי, כך לומד דברים מסובכים
             nn.Conv2d(out_channels, out_channels, 3, padding=1),
             nn.BatchNorm2d(out_channels),
             nn.ReLU()
@@ -19,7 +19,7 @@ class DoubleConv(nn.Module):
         return self.block(x)
 
 
-class SimpleUNet(nn.Module):
+class UNet(nn.Module):
     def __init__(self):
         super().__init__()
 

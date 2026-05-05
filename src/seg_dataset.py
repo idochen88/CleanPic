@@ -34,8 +34,8 @@ class SegDataset(Dataset):
         x_max = min(w, x_max + random.randint(0, margin))
         y_max = min(h, y_max + random.randint(0, margin))
 
-        bbox_mask = np.zeros_like(mask, dtype=np.float32)
-        bbox_mask[y_min:y_max, x_min:x_max] = 1.0
+        bbox_mask = np.zeros_like(mask, dtype=np.float32) #יוצר מסיכה ריקה
+        bbox_mask[y_min:y_max, x_min:x_max] = 1.0 #ממלא את האיזור של הbbox
 
         return bbox_mask
 

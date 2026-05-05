@@ -31,6 +31,7 @@ class UNet(nn.Module):
         self.pool2 = nn.MaxPool2d(2)
 
         # Bottleneck
+        #פחות רזולוציה יותר עומק
         self.middle = DoubleConv(64, 128)
 
         # Decoder

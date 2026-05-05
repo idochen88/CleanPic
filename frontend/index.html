@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>CleanPic</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+        }
+
+        #upload-section {
+            margin-bottom: 20px;
+        }
+
+        #canvas-container {
+            position: relative;
+            display: none;
+        }
+
+        canvas {
+            border: 2px solid #333;
+            cursor: crosshair;
+        }
+
+        #controls {
+            margin-top: 15px;
+            display: none;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: #4CAF50;
+            color: white;
+        }
+
+        button:hover {
+            background: #45a049;
+        }
+
+        #reset-btn {
+            background: #e74c3c;
+        }
+
+        #reset-btn:hover {
+            background: #c0392b;
+        }
+
+        #status {
+            margin-top: 15px;
+            font-size: 16px;
+            color: #555;
+        }
+
+        #result-section {
+            margin-top: 30px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #result-img {
+            border: 2px solid #333;
+            max-width: 512px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>CleanPic — הסרת אובייקטים מתמונות</h1>
+
+<div id="upload-section">
+    <input type="file" id="file-input" accept="image/*">
+</div>
+
+<div id="canvas-container">
+    <canvas id="canvas"></canvas>
+</div>
+
+<div id="controls">
+    <button id="process-btn">הסר אובייקט</button>
+    <button id="reset-btn">נקה בחירה</button>
+</div>
+
+<div id="status"></div>
+
+<div id="result-section">
+    <h2>תוצאה:</h2>
+    <img id="result-img">
+</div>
+
+<script>
+    const fileInput = document.getElementById('file-input');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const canvasContainer = document.getElementById('canvas-container');
+    const controls = document.getElementById('controls');
+    const processBtn = document.getElementById('process-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const status = document.getElementById('status');
+    const resultSection = document.getElementById('result-section');
+    const resultImg = document.getElementById('result-img');
+
+    let uploadedFilename = null;
+    let originalWidth = 0;
+    let originalHeight = 0;
+
+    let isDrawing = false;
+    let startX, startY, endX, endY;
+    let image = new Image();
+
+    // העלאת תמונה
+    fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        status.textContent = 'מעלה תמונה...';
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        const res = await fetch('/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await res.json();
+        uploadedFilename = data.filename;
+        originalWidth = data.width;
+        originalHeight = data.height;
+
+        // הצגת התמונה על ה-canvas
+        image.src = URL.createObjectURL(file);
+        image.onload = () => {
+            canvas.width = 512;
+            canvas.height = Math.round(512 * originalHeight / originalWidth);
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            canvasContainer.style.display = 'block';
+            controls.style.display = 'flex';
+            status.textContent = 'סמן את האובייקט שברצונך להסיר';
+        };
+    });
+
+    // ציור bbox
+    canvas.addEventListener('mousedown', (e) => {
+        isDrawing = true;
+        const rect = canvas.getBoundingClientRect();
+        startX = e.clientX - rect.left;
+        startY = e.clientY - rect.top;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!isDrawing) return;
+        const rect = canvas.getBoundingClientRect();
+        endX = e.clientX - rect.left;
+        endY = e.clientY - rect.top;
+
+        // ציור מחדש
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = 'red';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(startX, startY, endX - startX, endY - startY);
+    });
+
+    canvas.addEventListener('mouseup', () => {
+        isDrawing = false;
+    });
+
+    // נקה בחירה
+    resetBtn.addEventListener('click', () => {
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        startX = startY = endX = endY = null;
+        status.textContent = 'סמן את האובייקט שברצונך להסיר';
+        resultSection.style.display = 'none';
+    });
+
+    // עיבוד
+    processBtn.addEventListener('click', async () => {
+        if (!startX || !endX) {
+            status.textContent = 'יש לסמן אובייקט קודם';
+            return;
+        }
+
+        // המרת קואורדינטות canvas → קואורדינטות תמונה מקורית (256x256 כי pipeline עושה resize)
+        const scaleX = 256 / canvas.width;
+        const scaleY = 256 / canvas.height;
+
+        const x1 = Math.round(Math.min(startX, endX) * scaleX);
+        const y1 = Math.round(Math.min(startY, endY) * scaleY);
+        const x2 = Math.round(Math.max(startX, endX) * scaleX);
+        const y2 = Math.round(Math.max(startY, endY) * scaleY);
+
+        status.textContent = 'מעבד... (עשוי לקחת כמה שניות)';
+        processBtn.disabled = true;
+
+        const res = await fetch('/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: uploadedFilename, x1, y1, x2, y2 })
+        });
+
+        if (!res.ok) {
+            status.textContent = 'שגיאה בעיבוד';
+            processBtn.disabled = false;
+            return;
+        }
+
+        const blob = await res.blob();
+        resultImg.src = URL.createObjectURL(blob);
+        resultSection.style.display = 'flex';
+        status.textContent = 'הושלם!';
+        processBtn.disabled = false;
+    });
+</script>
+
+</body>
+</html>

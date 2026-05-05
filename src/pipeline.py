@@ -7,6 +7,7 @@ from PIL import Image
 
 from seg_model import UNet
 from inpaint_model import InpaintNet
+from srcnn_model import SRCNN
 
 
 def run_pipeline(img_path, x1, y1, x2, y2, output_path="data/output/result_pipeline.jpg"):
@@ -20,6 +21,11 @@ def run_pipeline(img_path, x1, y1, x2, y2, output_path="data/output/result_pipel
     inpaint_model = InpaintNet().to(device)
     inpaint_model.load_state_dict(torch.load("inpaint_model.pth", map_location=device))
     inpaint_model.eval()# מצב הסקה - לא אימון
+
+    # מודל שלישי: SRCNN מחדד את התוצאה של האינפיינטינג
+    srcnn_model = SRCNN().to(device)
+    srcnn_model.load_state_dict(torch.load("srcnn_model.pth", map_location=device))
+    srcnn_model.eval()
 
     # --- שלב 1: טעינת תמונה ועיבוד מקדים ---
     original_bgr = cv2.imread(img_path)
@@ -65,15 +71,28 @@ def run_pipeline(img_path, x1, y1, x2, y2, output_path="data/output/result_pipel
     mask_pil = Image.fromarray((alpha * 255).astype(np.uint8))
 
     img_tensor = transform(masked_pil)# [3, H, W]
-    mask_tensor = transform(mask_pil)# [1, H, W]
+    # מסכה בינארית לקלט המודל — תואמת לדאטה שאומן עליו
+    binary_mask_pil = Image.fromarray(((alpha > 0.5) * 255).astype(np.uint8))
+    mask_tensor = transform(binary_mask_pil)# [1, H, W]
     inpaint_input = torch.cat([img_tensor, mask_tensor], dim=0).unsqueeze(0).to(device)
 
     with torch.no_grad():
         output = inpaint_model(inpaint_input)# מילוי האזור החסר
 
-    output_img = transforms.ToPILImage()(output.squeeze(0).cpu())
+    output_np = np.array(transforms.ToPILImage()(output.squeeze(0).cpu()))
 
-    # --- שלב 7: שמירת התוצאה ---
+    # --- שלב 6ב: SRCNN מחדד את אזור האינפיינטינג ---
+    inpaint_tensor = transform(Image.fromarray(output_np)).unsqueeze(0).to(device)
+    with torch.no_grad():
+        sharpened = srcnn_model(inpaint_tensor)  # מחדד את התוצאה המטושטשת
+    output_np = np.array(transforms.ToPILImage()(sharpened.squeeze(0).clamp(0, 1).cpu()))
+
+    # --- שלב 7: שילוב — שומרים מקור מחוץ למסכה, מודל רק בתוך המסכה ---
+    alpha_3ch = np.stack([alpha, alpha, alpha], axis=-1)  # הרחבת alpha ל-3 ערוצים
+    blended = (output_np * alpha_3ch + original_rgb * (1 - alpha_3ch)).astype(np.uint8)
+    output_img = Image.fromarray(blended)
+
+    # --- שלב 8: שמירת התוצאה ---
     Path("data/output").mkdir(parents=True, exist_ok=True)
     output_img.save(output_path)
     print(f"✅ Pipeline done! Result saved to {output_path}")

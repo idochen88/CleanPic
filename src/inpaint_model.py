@@ -2,7 +2,39 @@ import torch
 import torch.nn as nn
 
 
-class GatedConv(nn.Module): #הגדרת שכבה מותאמת אישית 
+class PatchGAN(nn.Module):
+    # דיסקרימינטור שבודק כל "טלאי" בתמונה — אמיתי או מזויף
+    def __init__(self):
+        super().__init__()
+        self.model = nn.Sequential(
+            # שכבה 1: ללא BatchNorm בשכבה הראשונה (מקובל ב-PatchGAN)
+            nn.Conv2d(3, 64, kernel_size=4, stride=2, padding=1),
+            nn.LeakyReLU(0.2, inplace=True),
+
+            # שכבה 2
+            nn.Conv2d(64, 128, kernel_size=4, stride=2, padding=1),
+            nn.BatchNorm2d(128),
+            nn.LeakyReLU(0.2, inplace=True),
+
+            # שכבה 3
+            nn.Conv2d(128, 256, kernel_size=4, stride=2, padding=1),
+            nn.BatchNorm2d(256),
+            nn.LeakyReLU(0.2, inplace=True),
+
+            # שכבה 4
+            nn.Conv2d(256, 512, kernel_size=4, stride=1, padding=1),
+            nn.BatchNorm2d(512),
+            nn.LeakyReLU(0.2, inplace=True),
+
+            # פלט: מפת החלטות — כל ערך מייצג טלאי בתמונה
+            nn.Conv2d(512, 1, kernel_size=4, stride=1, padding=1),
+        )
+
+    def forward(self, x):
+        return self.model(x)
+
+
+class GatedConv(nn.Module): #הגדרת שכבה מותאמת אישית
     
     def __init__(self, in_channels, out_channels, kernel_size=3, stride=1, padding=1):
         super().__init__()

@@ -4,27 +4,115 @@
     <meta charset="UTF-8">
     <title>CleanPic</title>
     <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
         body {
             font-family: Arial, sans-serif;
             background: #f0f0f0;
+            min-height: 100vh;
+        }
+
+        /* ===== ניווט ===== */
+        nav {
+            background: #2c2c2c;
+            display: flex;
+            align-items: center;
+            padding: 0 30px;
+            height: 56px;
+            gap: 10px;
+        }
+
+        nav .logo {
+            color: #4CAF50;
+            font-size: 22px;
+            font-weight: bold;
+            margin-left: auto;
+            cursor: pointer;
+        }
+
+        nav button {
+            background: none;
+            border: none;
+            color: #ccc;
+            font-size: 15px;
+            cursor: pointer;
+            padding: 6px 14px;
+            border-radius: 4px;
+        }
+
+        nav button:hover, nav button.active {
+            background: #4CAF50;
+            color: white;
+        }
+
+        /* ===== מסכים ===== */
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        /* ===== מסך בית ===== */
+        #screen-home {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: calc(100vh - 56px);
+            text-align: center;
+            padding: 40px;
+        }
+
+        #screen-home h1 {
+            font-size: 48px;
+            color: #2c2c2c;
+            margin-bottom: 12px;
+        }
+
+        #screen-home p {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 50px;
+        }
+
+        .home-buttons {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .home-card {
+            background: white;
+            border-radius: 12px;
+            padding: 36px 48px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            width: 240px;
+        }
+
+        .home-card:hover {
+            border-color: #4CAF50;
+            box-shadow: 0 4px 20px rgba(76,175,80,0.25);
+        }
+
+        .home-card .icon { font-size: 48px; margin-bottom: 14px; }
+        .home-card h2 { font-size: 20px; color: #2c2c2c; margin-bottom: 8px; }
+        .home-card p  { font-size: 14px; color: #888; }
+
+        /* ===== מסך עריכה ===== */
+        #screen-edit {
             display: flex;
             flex-direction: column;
             align-items: center;
             padding: 30px;
+            gap: 20px;
         }
 
-        h1 {
-            margin-bottom: 20px;
-        }
+        #screen-edit h1 { font-size: 26px; }
 
-        #upload-section {
-            margin-bottom: 20px;
-        }
+        #upload-section { margin-bottom: 0; }
 
-        #canvas-container {
-            position: relative;
-            display: none;
-        }
+        #canvas-container { display: none; }
 
         canvas {
             border: 2px solid #333;
@@ -32,12 +120,11 @@
         }
 
         #controls {
-            margin-top: 15px;
             display: none;
             gap: 10px;
         }
 
-        button {
+        .btn-green {
             padding: 10px 20px;
             font-size: 16px;
             cursor: pointer;
@@ -47,62 +134,210 @@
             color: white;
         }
 
-        button:hover {
-            background: #45a049;
-        }
+        .btn-green:hover { background: #45a049; }
 
-        #reset-btn {
-            background: #e74c3c;
-        }
-
-        #reset-btn:hover {
-            background: #c0392b;
-        }
-
-        #status {
-            margin-top: 15px;
+        .btn-red {
+            padding: 10px 20px;
             font-size: 16px;
-            color: #555;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: #e74c3c;
+            color: white;
         }
+
+        .btn-red:hover { background: #c0392b; }
+
+        #status { font-size: 16px; color: #555; }
 
         #result-section {
-            margin-top: 30px;
             display: none;
-            flex-direction: column;
-            align-items: center;
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 20px;
         }
 
-        #result-img {
+        .result-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .result-box h2 { font-size: 18px; }
+
+        #original-img, #result-img {
             border: 2px solid #333;
-            max-width: 512px;
+            max-width: 400px;
+            max-height: 400px;
+            width: auto;
+            height: auto;
+            display: block;
+        }
+
+        /* ===== מסך היסטוריה ===== */
+        #screen-history {
+            padding: 30px 40px;
+        }
+
+        #screen-history h1 {
+            font-size: 26px;
+            margin-bottom: 20px;
+        }
+
+        #history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        #history-table th, #history-table td {
+            border: 1px solid #ddd;
+            padding: 10px 14px;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        #history-table img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 6px;
+            display: block;
+            margin: auto;
+        }
+
+        #history-table th {
+            background: #4CAF50;
+            color: white;
+        }
+
+        #history-table tr:nth-child(even) { background: #f9f9f9; }
+        #history-table tr:hover { background: #eafbea; }
+
+        #history-table img { cursor: pointer; }
+        #history-table img:hover { opacity: 0.85; }
+
+        /* ===== lightbox ===== */
+        #lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #lightbox.open { display: flex; }
+
+        #lightbox img {
+            max-width: 90vw;
+            max-height: 90vh;
+            border-radius: 8px;
+            box-shadow: 0 0 40px rgba(0,0,0,0.6);
         }
     </style>
 </head>
 <body>
 
-<h1>CleanPic — הסרת אובייקטים מתמונות</h1>
+<!-- ניווט עליון -->
+<nav>
+    <span class="logo" onclick="showScreen('home')">CleanPic</span>
+    <button onclick="showScreen('home')" id="nav-home">בית</button>
+    <button onclick="showScreen('edit')" id="nav-edit">הסרת אובייקט</button>
+    <button onclick="showScreen('history')" id="nav-history">היסטוריה</button>
+</nav>
 
-<div id="upload-section">
-    <input type="file" id="file-input" accept="image/*">
+<!-- מסך בית -->
+<div id="screen-home" class="screen active">
+    <h1>CleanPic</h1>
+    <p>הסרת אובייקטים מתמונות בעזרת בינה מלאכותית</p>
+    <div class="home-buttons">
+        <div class="home-card" onclick="showScreen('edit')">
+            <div class="icon">🖼️</div>
+            <h2>הסרת אובייקט</h2>
+            <p>העלה תמונה וסמן את האובייקט שברצונך להסיר</p>
+        </div>
+        <div class="home-card" onclick="showScreen('history')">
+            <div class="icon">📋</div>
+            <h2>היסטוריה</h2>
+            <p>צפה בכל הפעולות שבוצעו במערכת</p>
+        </div>
+    </div>
 </div>
 
-<div id="canvas-container">
-    <canvas id="canvas"></canvas>
+<!-- מסך עריכה -->
+<div id="screen-edit" class="screen">
+    <h1>הסרת אובייקט מתמונה</h1>
+
+    <div id="upload-section">
+        <input type="file" id="file-input" accept="image/*">
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div id="controls">
+        <button class="btn-green" id="process-btn">הסר אובייקט</button>
+        <button class="btn-red" id="reset-btn">נקה בחירה</button>
+    </div>
+
+    <div id="status"></div>
+
+    <div id="result-section">
+        <div class="result-box">
+            <h2>מקור:</h2>
+            <img id="original-img">
+        </div>
+        <div class="result-box">
+            <h2>תוצאה:</h2>
+            <img id="result-img">
+        </div>
+    </div>
 </div>
 
-<div id="controls">
-    <button id="process-btn">הסר אובייקט</button>
-    <button id="reset-btn">נקה בחירה</button>
+<!-- מסך היסטוריה -->
+<div id="screen-history" class="screen">
+    <h1>היסטוריית פעולות</h1>
+    <table id="history-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>מקור</th>
+                <th>תוצאה</th>
+                <th>Bbox (x1,y1,x2,y2)</th>
+                <th>תאריך ושעה</th>
+            </tr>
+        </thead>
+        <tbody id="history-body"></tbody>
+    </table>
 </div>
 
-<div id="status"></div>
-
-<div id="result-section">
-    <h2>תוצאה:</h2>
-    <img id="result-img">
+<div id="lightbox" onclick="document.getElementById('lightbox').classList.remove('open')">
+    <img id="lightbox-img" src="" alt="">
 </div>
 
 <script>
+    // ===== ניווט =====
+    const screenDisplay = { home: 'flex', edit: 'flex', history: 'block' };
+
+    function showScreen(name) {
+        document.querySelectorAll('.screen').forEach(s => { s.style.display = 'none'; });
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById('screen-' + name).style.display = screenDisplay[name];
+        document.getElementById('nav-' + name).classList.add('active');
+        if (name === 'history') loadHistory();
+    }
+
+    showScreen('home');
+
+    // ===== עריכה =====
     const fileInput = document.getElementById('file-input');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
@@ -113,16 +348,15 @@
     const status = document.getElementById('status');
     const resultSection = document.getElementById('result-section');
     const resultImg = document.getElementById('result-img');
+    const originalImg = document.getElementById('original-img');
 
     let uploadedFilename = null;
     let originalWidth = 0;
     let originalHeight = 0;
-
     let isDrawing = false;
     let startX, startY, endX, endY;
     let image = new Image();
 
-    // העלאת תמונה
     fileInput.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -132,17 +366,12 @@
         const formData = new FormData();
         formData.append('image', file);
 
-        const res = await fetch('/upload', {
-            method: 'POST',
-            body: formData
-        });
-
+        const res = await fetch('/upload', { method: 'POST', body: formData });
         const data = await res.json();
         uploadedFilename = data.filename;
         originalWidth = data.width;
         originalHeight = data.height;
 
-        // הצגת התמונה על ה-canvas
         image.src = URL.createObjectURL(file);
         image.onload = () => {
             canvas.width = 512;
@@ -154,7 +383,6 @@
         };
     });
 
-    // ציור bbox
     canvas.addEventListener('mousedown', (e) => {
         isDrawing = true;
         const rect = canvas.getBoundingClientRect();
@@ -167,19 +395,14 @@
         const rect = canvas.getBoundingClientRect();
         endX = e.clientX - rect.left;
         endY = e.clientY - rect.top;
-
-        // ציור מחדש
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         ctx.strokeStyle = 'red';
         ctx.lineWidth = 2;
         ctx.strokeRect(startX, startY, endX - startX, endY - startY);
     });
 
-    canvas.addEventListener('mouseup', () => {
-        isDrawing = false;
-    });
+    canvas.addEventListener('mouseup', () => { isDrawing = false; });
 
-    // נקה בחירה
     resetBtn.addEventListener('click', () => {
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
         startX = startY = endX = endY = null;
@@ -187,17 +410,14 @@
         resultSection.style.display = 'none';
     });
 
-    // עיבוד
     processBtn.addEventListener('click', async () => {
         if (!startX || !endX) {
             status.textContent = 'יש לסמן אובייקט קודם';
             return;
         }
 
-        // המרת קואורדינטות canvas → קואורדינטות תמונה מקורית (256x256 כי pipeline עושה resize)
         const scaleX = 256 / canvas.width;
         const scaleY = 256 / canvas.height;
-
         const x1 = Math.round(Math.min(startX, endX) * scaleX);
         const y1 = Math.round(Math.min(startY, endY) * scaleY);
         const x2 = Math.round(Math.max(startX, endX) * scaleX);
@@ -219,11 +439,41 @@
         }
 
         const blob = await res.blob();
+        originalImg.src = image.src;
         resultImg.src = URL.createObjectURL(blob);
         resultSection.style.display = 'flex';
         status.textContent = 'הושלם!';
         processBtn.disabled = false;
     });
+
+    // ===== lightbox =====
+    function openLightbox(src) {
+        document.getElementById('lightbox-img').src = src;
+        document.getElementById('lightbox').classList.add('open');
+    }
+
+    // ===== היסטוריה =====
+    async function loadHistory() {
+        const res = await fetch('/history');
+        const rows = await res.json();
+        const body = document.getElementById('history-body');
+        body.innerHTML = '';
+        if (rows.length === 0) {
+            body.innerHTML = '<tr><td colspan="5">אין פעולות עדיין</td></tr>';
+            return;
+        }
+        rows.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${r.id}</td>
+                <td><img src="/uploads/${r.upload_filename}" alt="מקור" onclick="openLightbox(this.src)"></td>
+                <td><img src="/results/${r.result_filename}" alt="תוצאה" onclick="openLightbox(this.src)"></td>
+                <td>(${r.x1},${r.y1},${r.x2},${r.y2})</td>
+                <td>${r.created_at.replace('T', ' ').slice(0, 19)}</td>
+            `;
+            body.appendChild(tr);
+        });
+    }
 </script>
 
 </body>

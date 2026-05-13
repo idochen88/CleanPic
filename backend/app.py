@@ -1,6 +1,8 @@
 import sys
 import os
 import uuid
+import sqlite3
+from datetime import datetime
 
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
@@ -16,13 +18,38 @@ from pipeline import run_pipeline
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), '..', 'frontend'))
 CORS(app)
 
+UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads')
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+DB_PATH = os.path.join(os.path.dirname(__file__), 'cleanpic.db')
+
+
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    """יוצר את טבלת הפעולות אם לא קיימת"""
+    with get_db() as conn:
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS operations (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                upload_filename  TEXT NOT NULL,
+                result_filename  TEXT,
+                x1 INTEGER, y1 INTEGER, x2 INTEGER, y2 INTEGER,
+                created_at  TEXT NOT NULL
+            )
+        ''')
+
+
+init_db()
+
+
 @app.route('/')
 def index():
     return app.send_static_file('index.html')
-
-
-UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads')
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
 @app.route('/upload', methods=['POST'])
@@ -55,7 +82,7 @@ def upload():
 
 @app.route('/process', methods=['POST'])
 def process():
-    """מקבל שם קובץ + bbox, מריץ pipeline, מחזיר תמונה מעובדת"""
+    """מקבל שם קובץ + bbox, מריץ pipeline, שומר במסד נתונים, מחזיר תמונה מעובדת"""
     data = request.get_json()
 
     filename = data.get('filename')
@@ -75,7 +102,38 @@ def process():
 
     run_pipeline(img_path, x1, y1, x2, y2, output_path=result_path)
 
+    # שמירת הפעולה במסד הנתונים
+    with get_db() as conn:
+        conn.execute(
+            'INSERT INTO operations (upload_filename, result_filename, x1, y1, x2, y2, created_at) VALUES (?,?,?,?,?,?,?)',
+            (filename, result_filename, x1, y1, x2, y2, datetime.now().isoformat())
+        )
+
     return send_file(result_path, mimetype='image/jpeg')
+
+
+@app.route('/uploads/<filename>')
+def serve_upload(filename):
+    """מגיש תמונה שהועלתה"""
+    return send_file(os.path.join(UPLOAD_FOLDER, filename), mimetype='image/jpeg')
+
+
+@app.route('/results/<filename>')
+def serve_result(filename):
+    """מגיש תמונת תוצאה"""
+    project_root = os.path.join(os.path.dirname(__file__), '..')
+    result_path = os.path.abspath(os.path.join(project_root, 'data', 'output', filename))
+    return send_file(result_path, mimetype='image/jpeg')
+
+
+@app.route('/history', methods=['GET'])
+def history():
+    """מחזיר את כל הפעולות שבוצעו"""
+    with get_db() as conn:
+        rows = conn.execute(
+            'SELECT id, upload_filename, result_filename, x1, y1, x2, y2, created_at FROM operations ORDER BY id DESC'
+        ).fetchall()
+    return jsonify([dict(r) for r in rows])
 
 
 if __name__ == '__main__':
